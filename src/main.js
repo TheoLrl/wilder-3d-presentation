@@ -2,6 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CHAPTERS, HOTSPOTS, WALL_DATASETS } from './data/wilderData.js';
+import { DEFAULT_LANG, SUPPORTED_LANGS, t, localize } from './i18n/translations.js';
 import { WallContentRenderer } from './scene/wallContent.js';
 import { buildWilderScene } from './scene/buildWilderScene.js';
 
@@ -64,12 +65,52 @@ const wallContent = new WallContentRenderer();
 const wilder = buildWilderScene(scene, wallContent);
 
 // =========================================================================
-// 3. SMOOTH CAMERA FLY-TO (Yields instantly when user grabs the scene!)
+// 3. USER PREFERENCES (Language, Theme, Accessibility) + LOCALSTORAGE
+// =========================================================================
+const PREFS_STORAGE_KEY = 'wilder-3d-prefs-v1';
+const osReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const DEFAULT_PREFS = {
+  lang: DEFAULT_LANG,
+  theme: 'dark',
+  textSize: 'normal',
+  highContrast: false,
+  reducedMotion: osReducedMotion,
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw);
+    return {
+      lang: SUPPORTED_LANGS.includes(parsed.lang) ? parsed.lang : DEFAULT_LANG,
+      theme: parsed.theme === 'light' ? 'light' : 'dark',
+      textSize: ['normal', 'large', 'xl'].includes(parsed.textSize) ? parsed.textSize : 'normal',
+      highContrast: Boolean(parsed.highContrast),
+      reducedMotion: typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : osReducedMotion,
+    };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+function savePrefs(prefs) {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+let prefs = loadPrefs();
+
+// =========================================================================
+// 4. SMOOTH CAMERA FLY-TO (Respects Reduced Motion & User Grab)
 // =========================================================================
 let flyState = null;
 
-function flyTo(posArr, targetArr, durationSec = 1.05) {
-  // Slightly step camera back on narrow portrait phones so the 5.9 m wall stays well-framed
+function flyTo(posArr, targetArr, durationSec = 1.05, forceInstant = false) {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   const portraitScale = aspect < 0.75 ? 1.38 : aspect < 1.0 ? 1.18 : 1.0;
 
@@ -77,6 +118,14 @@ function flyTo(posArr, targetArr, durationSec = 1.05) {
   const rawPos = new THREE.Vector3(...posArr);
   const offset = rawPos.clone().sub(endTarget).multiplyScalar(portraitScale);
   const endPos = endTarget.clone().add(offset);
+
+  if (forceInstant || prefs.reducedMotion) {
+    flyState = null;
+    camera.position.copy(endPos);
+    controls.target.copy(endTarget);
+    controls.update();
+    return;
+  }
 
   flyState = {
     startPos: camera.position.clone(),
@@ -94,10 +143,14 @@ controls.addEventListener('start', () => {
 });
 
 // =========================================================================
-// 4. UI REFERENCES & STATE
+// 5. UI REFERENCES & STATE
 // =========================================================================
 const ui = {
   hotspotsLayer: document.getElementById('hotspots-layer'),
+  topNav: document.getElementById('top-nav'),
+  modeSwitch: document.getElementById('mode-switch'),
+  brandTitle: document.getElementById('brand-title'),
+  brandSub: document.getElementById('brand-sub'),
   storyPanel: document.getElementById('story-panel'),
   sheetHandle: document.getElementById('sheet-handle'),
   sheetHandleLabel: document.getElementById('sheet-handle-label'),
@@ -106,6 +159,9 @@ const ui = {
   chapterTitle: document.getElementById('chapter-title'),
   chapterMetrics: document.getElementById('chapter-metrics'),
   chapterSummary: document.getElementById('chapter-summary'),
+  chapterPhotos: document.getElementById('chapter-photos'),
+  photosHeading: document.getElementById('photos-heading'),
+  photosStrip: document.getElementById('photos-strip'),
   chapterDetails: document.getElementById('chapter-details'),
   chapterDots: document.getElementById('chapter-dots'),
   btnPrev: document.getElementById('btn-prev'),
@@ -113,31 +169,85 @@ const ui = {
   btnModeTour: document.getElementById('btn-mode-tour'),
   btnModeFree: document.getElementById('btn-mode-free'),
   btnControls: document.getElementById('btn-controls'),
+  labelControlsBtn: document.getElementById('label-controls-btn'),
   btnCloseControls: document.getElementById('btn-close-controls'),
+  btnSettings: document.getElementById('btn-settings'),
+  labelSettingsBtn: document.getElementById('label-settings-btn'),
   btnResetView: document.getElementById('btn-reset-view'),
   controlsDrawer: document.getElementById('controls-drawer'),
+  controlsTitle: document.getElementById('controls-title'),
+  controlsSub: document.getElementById('controls-sub'),
+  datasetSectionTitle: document.getElementById('dataset-section-title'),
+  explodeSectionTitle: document.getElementById('explode-section-title'),
+  explodeLabelAssembled: document.getElementById('explode-label-assembled'),
+  explodeLabelSplit: document.getElementById('explode-label-split'),
+  subsystemsSectionTitle: document.getElementById('subsystems-section-title'),
+  navHelpTitle: document.getElementById('nav-help-title'),
+  navHelpText: document.getElementById('nav-help-text'),
   freeChip: document.getElementById('free-browse-chip'),
   freeChipHint: document.getElementById('free-chip-hint'),
+  freeChipAction: document.getElementById('free-chip-action'),
   datasetButtons: document.getElementById('dataset-buttons'),
   activeSoftwareTag: document.getElementById('active-software-tag'),
   sliderExplode: document.getElementById('slider-explode'),
   explodeReadout: document.getElementById('explode-readout'),
   toggleIr: document.getElementById('toggle-ir'),
+  toggleIrTitle: document.getElementById('toggle-ir-title'),
+  toggleIrDesc: document.getElementById('toggle-ir-desc'),
   toggleVicon: document.getElementById('toggle-vicon'),
+  toggleViconTitle: document.getElementById('toggle-vicon-title'),
+  toggleViconDesc: document.getElementById('toggle-vicon-desc'),
   toggleProxemics: document.getElementById('toggle-proxemics'),
+  toggleProxemicsTitle: document.getElementById('toggle-proxemics-title'),
+  toggleProxemicsDesc: document.getElementById('toggle-proxemics-desc'),
   toggleAudio: document.getElementById('toggle-audio'),
+  toggleAudioTitle: document.getElementById('toggle-audio-title'),
+  toggleAudioDesc: document.getElementById('toggle-audio-desc'),
   toggleHotspots: document.getElementById('toggle-hotspots'),
+  toggleHotspotsTitle: document.getElementById('toggle-hotspots-title'),
+  toggleHotspotsDesc: document.getElementById('toggle-hotspots-desc'),
   toggleLights: document.getElementById('toggle-lights'),
+  toggleLightsTitle: document.getElementById('toggle-lights-title'),
+  toggleLightsDesc: document.getElementById('toggle-lights-desc'),
   touchToast: document.getElementById('touch-toast'),
   touchToastText: document.getElementById('touch-toast-text'),
-  navHelpText: document.getElementById('nav-help-text'),
+  // Settings modal
+  settingsBackdrop: document.getElementById('settings-backdrop'),
+  settingsModal: document.getElementById('settings-modal'),
+  settingsTitle: document.getElementById('settings-title'),
+  settingsSubtitle: document.getElementById('settings-subtitle'),
+  btnCloseSettings: document.getElementById('btn-close-settings'),
+  settingsLangLabel: document.getElementById('settings-lang-label'),
+  btnLangFr: document.getElementById('btn-lang-fr'),
+  btnLangEn: document.getElementById('btn-lang-en'),
+  settingsThemeLabel: document.getElementById('settings-theme-label'),
+  btnThemeDark: document.getElementById('btn-theme-dark'),
+  btnThemeLight: document.getElementById('btn-theme-light'),
+  settingsTextSizeLabel: document.getElementById('settings-textsize-label'),
+  btnSizeNormal: document.getElementById('btn-size-normal'),
+  btnSizeLarge: document.getElementById('btn-size-large'),
+  btnSizeXl: document.getElementById('btn-size-xl'),
+  settingsA11yLabel: document.getElementById('settings-a11y-label'),
+  toggleHcTitle: document.getElementById('toggle-hc-title'),
+  toggleHcDesc: document.getElementById('toggle-hc-desc'),
+  toggleHighContrast: document.getElementById('toggle-high-contrast'),
+  toggleRmTitle: document.getElementById('toggle-rm-title'),
+  toggleRmDesc: document.getElementById('toggle-rm-desc'),
+  toggleReducedMotion: document.getElementById('toggle-reduced-motion'),
+  settingsKbdLabel: document.getElementById('settings-kbd-label'),
+  kbdGuideList: document.getElementById('kbd-guide-list'),
+  settingsSrNote: document.getElementById('settings-sr-note'),
+  btnResetPrefs: document.getElementById('btn-reset-prefs'),
+  // Photo Lightbox
+  photoLightbox: document.getElementById('photo-lightbox'),
+  lightboxDialog: document.getElementById('lightbox-dialog'),
+  btnCloseLightbox: document.getElementById('btn-close-lightbox'),
+  btnLightboxPrev: document.getElementById('btn-lightbox-prev'),
+  btnLightboxNext: document.getElementById('btn-lightbox-next'),
+  lightboxImg: document.getElementById('lightbox-img'),
+  lightboxCaption: document.getElementById('lightbox-caption'),
+  lightboxCredit: document.getElementById('lightbox-credit'),
 };
-
-if (isTouchDevice) {
-  ui.freeChipHint.textContent = '1-finger orbit · Pinch zoom · Tap wall';
-  ui.navHelpText.innerHTML =
-    '1-finger drag to orbit · 2-finger pinch to zoom · 2-finger drag to pan · Tap directly on the 75-tile wall to test PQ Labs IR touch coordinates · Swipe the chapter card left/right.';
-}
 
 const appState = {
   mode: 'tour', // 'tour' | 'free'
@@ -145,10 +255,19 @@ const appState = {
   showHotspots: true,
   activeDataset: 'euclid',
   toastTimer: null,
+  lightboxPhotos: [],
+  lightboxIndex: 0,
+  lastFocusedBeforeModal: null,
 };
 
+function resolveAssetUrl(relPath) {
+  const base = import.meta.env.BASE_URL || './';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${relPath.replace(/^\//, '')}`;
+}
+
 // =========================================================================
-// 5. BUILD DYNAMIC UI CONTROLS (Datasets, Dots, 3D Hotspot Pins)
+// 6. DYNAMIC UI CONTROLS (Datasets, Dots, 3D Hotspot Pins, Photos)
 // =========================================================================
 function setDataset(datasetId) {
   appState.activeDataset = datasetId;
@@ -161,26 +280,40 @@ function setDataset(datasetId) {
   });
 }
 
-WALL_DATASETS.forEach((ds) => {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'dataset-btn';
-  btn.dataset.id = ds.id;
-  btn.textContent = ds.shortLabel;
-  btn.title = `${ds.label} — ${ds.subtitle}`;
-  btn.addEventListener('click', () => setDataset(ds.id));
-  ui.datasetButtons.appendChild(btn);
-});
+function buildDatasetButtons() {
+  const lang = prefs.lang;
+  ui.datasetButtons.innerHTML = '';
+  WALL_DATASETS.forEach((ds) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dataset-btn';
+    btn.classList.toggle('is-active', ds.id === appState.activeDataset);
+    btn.dataset.id = ds.id;
+    btn.textContent = localize(ds.shortLabel, lang);
+    btn.title = `${localize(ds.label, lang)} — ${localize(ds.subtitle, lang)}`;
+    btn.addEventListener('click', () => setDataset(ds.id));
+    ui.datasetButtons.appendChild(btn);
+  });
+}
 
-CHAPTERS.forEach((ch, idx) => {
-  const dot = document.createElement('button');
-  dot.type = 'button';
-  dot.className = 'dot-btn';
-  dot.setAttribute('role', 'tab');
-  dot.setAttribute('aria-label', `Chapter ${ch.number}: ${ch.title}`);
-  dot.addEventListener('click', () => goToChapter(idx));
-  ui.chapterDots.appendChild(dot);
-});
+function buildChapterDots() {
+  const lang = prefs.lang;
+  ui.chapterDots.innerHTML = '';
+  CHAPTERS.forEach((ch, idx) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'dot-btn';
+    dot.classList.toggle('is-active', idx === appState.chapterIndex);
+    dot.setAttribute('role', 'tab');
+    dot.setAttribute('aria-selected', String(idx === appState.chapterIndex));
+    dot.setAttribute(
+      'aria-label',
+      t(lang, 'story.chapterDotAria', { num: ch.number, title: localize(ch.title, lang) })
+    );
+    dot.addEventListener('click', () => goToChapter(idx));
+    ui.chapterDots.appendChild(dot);
+  });
+}
 
 // Create DOM pins for 3D Hotspots
 const hotspotEls = HOTSPOTS.map((hs) => {
@@ -190,8 +323,8 @@ const hotspotEls = HOTSPOTS.map((hs) => {
   el.innerHTML = `
     <span class="hotspot-badge">${hs.label}</span>
     <span class="hotspot-text">
-      <span class="hotspot-title">${hs.title}</span>
-      <span class="hotspot-spec">${hs.spec}</span>
+      <span class="hotspot-title"></span>
+      <span class="hotspot-spec"></span>
     </span>
   `;
   el.addEventListener('click', (e) => {
@@ -202,9 +335,22 @@ const hotspotEls = HOTSPOTS.map((hs) => {
   return {
     data: hs,
     el,
+    titleEl: el.querySelector('.hotspot-title'),
+    specEl: el.querySelector('.hotspot-spec'),
     worldPos: new THREE.Vector3(...hs.position),
   };
 });
+
+function updateHotspotLabels() {
+  const lang = prefs.lang;
+  hotspotEls.forEach((h) => {
+    const title = localize(h.data.title, lang);
+    const spec = localize(h.data.spec, lang);
+    h.titleEl.textContent = title;
+    h.specEl.textContent = spec;
+    h.el.setAttribute('aria-label', `${h.data.label}: ${title} (${spec})`);
+  });
+}
 
 function setMode(mode) {
   appState.mode = mode;
@@ -221,7 +367,79 @@ function setControlsOpen(open) {
   ui.btnControls.setAttribute('aria-expanded', String(open));
 }
 
-function goToChapter(index, { openTourIfFree = false, instant = false } = {}) {
+function renderChapterPhotos(ch) {
+  const lang = prefs.lang;
+  const photos = Array.isArray(ch.photos) ? ch.photos : [];
+  ui.photosStrip.innerHTML = '';
+
+  if (photos.length === 0) {
+    ui.chapterPhotos.hidden = true;
+    return;
+  }
+
+  ui.chapterPhotos.hidden = false;
+  photos.forEach((photo, idx) => {
+    const caption = localize(photo.caption, lang);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'photo-thumb';
+    btn.setAttribute('aria-label', t(lang, 'story.photoOpenAria', { caption }));
+    btn.title = caption;
+
+    const img = document.createElement('img');
+    img.src = resolveAssetUrl(photo.src);
+    img.alt = caption;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+
+    const badge = document.createElement('span');
+    badge.className = 'photo-thumb-badge';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+
+    btn.append(img, badge);
+    btn.addEventListener('click', () => openLightbox(photos, idx, btn));
+    ui.photosStrip.appendChild(btn);
+  });
+}
+
+function renderChapterContent(safeIdx) {
+  const lang = prefs.lang;
+  const ch = CHAPTERS[safeIdx];
+
+  ui.chapterNum.textContent = `${ch.number} / 0${CHAPTERS.length}`;
+  ui.chapterKicker.textContent = localize(ch.kicker, lang);
+  ui.chapterTitle.textContent = localize(ch.title, lang);
+  ui.chapterSummary.textContent = localize(ch.summary, lang);
+
+  ui.chapterMetrics.innerHTML = ch.metrics
+    .map(
+      (m) => `
+      <div class="metric-cell">
+        <span class="metric-label">${localize(m.label, lang)}</span>
+        <span class="metric-val">${localize(m.value, lang)}</span>
+      </div>
+    `
+    )
+    .join('');
+
+  renderChapterPhotos(ch);
+
+  ui.chapterDetails.innerHTML = ch.details
+    .map((line) => `<li>${localize(line, lang)}</li>`)
+    .join('');
+
+  ui.chapterDots.querySelectorAll('.dot-btn').forEach((dot, i) => {
+    dot.classList.toggle('is-active', i === safeIdx);
+    dot.setAttribute('aria-selected', String(i === safeIdx));
+  });
+
+  hotspotEls.forEach((h) => {
+    h.el.classList.toggle('is-active', h.data.chapterIndex === safeIdx);
+  });
+}
+
+function goToChapter(index, { openTourIfFree = false, instant = false, skipPreset = false } = {}) {
   const safeIdx = ((index % CHAPTERS.length) + CHAPTERS.length) % CHAPTERS.length;
   appState.chapterIndex = safeIdx;
   const ch = CHAPTERS[safeIdx];
@@ -230,34 +448,9 @@ function goToChapter(index, { openTourIfFree = false, instant = false } = {}) {
     setMode('tour');
   }
 
-  // Update Story Panel content
-  ui.chapterNum.textContent = `${ch.number} / 0${CHAPTERS.length}`;
-  ui.chapterKicker.textContent = ch.kicker;
-  ui.chapterTitle.textContent = ch.title;
-  ui.chapterSummary.textContent = ch.summary;
+  renderChapterContent(safeIdx);
 
-  ui.chapterMetrics.innerHTML = ch.metrics
-    .map(
-      (m) => `
-      <div class="metric-cell">
-        <span class="metric-label">${m.label}</span>
-        <span class="metric-val">${m.value}</span>
-      </div>
-    `
-    )
-    .join('');
-
-  ui.chapterDetails.innerHTML = ch.details.map((line) => `<li>${line}</li>`).join('');
-
-  ui.chapterDots.querySelectorAll('.dot-btn').forEach((dot, i) => {
-    dot.classList.toggle('is-active', i === safeIdx);
-    dot.setAttribute('aria-selected', String(i === safeIdx));
-  });
-
-  // Highlight matching hotspot
-  hotspotEls.forEach((h) => {
-    h.el.classList.toggle('is-active', h.data.chapterIndex === safeIdx);
-  });
+  if (skipPreset) return;
 
   // Apply chapter hardware & visualization presets
   const p = ch.preset;
@@ -281,21 +474,224 @@ function goToChapter(index, { openTourIfFree = false, instant = false } = {}) {
   });
 
   // Smoothly fly camera to chapter framing
-  if (instant) {
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const scale = aspect < 0.75 ? 1.38 : aspect < 1.0 ? 1.18 : 1.0;
-    const t = new THREE.Vector3(...ch.camera.target);
-    const pos = t.clone().add(new THREE.Vector3(...ch.camera.pos).sub(t).multiplyScalar(scale));
-    camera.position.copy(pos);
-    controls.target.copy(t);
-    controls.update();
-  } else {
-    flyTo(ch.camera.pos, ch.camera.target, 1.05);
-  }
+  flyTo(ch.camera.pos, ch.camera.target, 1.05, instant);
 }
 
 // =========================================================================
-// 6. EVENT WIRING (Buttons, Sliders, Mobile Sheet Swipe, Keyboard, Wall Tap)
+// 7. LANGUAGE, THEME & ACCESSIBILITY APPLICATION
+// =========================================================================
+function applyLanguage(lang) {
+  document.documentElement.lang = lang;
+  document.title = t(lang, 'pageTitle');
+
+  canvas.setAttribute('aria-label', t(lang, 'canvasAria'));
+  ui.hotspotsLayer.setAttribute('aria-label', t(lang, 'hotspotsAria'));
+  ui.topNav.setAttribute('aria-label', t(lang, 'header.navAria'));
+  ui.modeSwitch.setAttribute('aria-label', t(lang, 'header.modeGroupAria'));
+
+  ui.brandTitle.textContent = t(lang, 'header.brandTitle');
+  ui.brandSub.textContent = t(lang, 'header.brandSub');
+  ui.btnModeTour.textContent = t(lang, 'header.modeTour');
+  ui.btnModeFree.textContent = t(lang, 'header.modeFree');
+  ui.labelControlsBtn.textContent = t(lang, 'header.labControls');
+  ui.labelSettingsBtn.textContent = t(lang, 'header.settings');
+  ui.btnSettings.setAttribute('aria-label', t(lang, 'header.settingsAria'));
+  ui.btnResetView.title = t(lang, 'header.resetViewTitle');
+  ui.btnResetView.setAttribute('aria-label', t(lang, 'header.resetViewAria'));
+
+  // Story panel
+  ui.storyPanel.setAttribute('aria-label', t(lang, 'story.panelAria'));
+  ui.sheetHandle.setAttribute('aria-label', t(lang, 'story.sheetHandleAria'));
+  const isExpanded = ui.storyPanel.classList.contains('is-expanded');
+  ui.sheetHandleLabel.textContent = isExpanded ? t(lang, 'story.hide') : t(lang, 'story.details');
+  ui.btnPrev.setAttribute('aria-label', t(lang, 'story.prevAria'));
+  ui.btnNext.setAttribute('aria-label', t(lang, 'story.nextAria'));
+  ui.chapterDots.setAttribute('aria-label', t(lang, 'story.tablistAria'));
+  ui.photosHeading.textContent = t(lang, 'story.photosHeading');
+
+  // Free chip
+  ui.freeChipHint.textContent = isTouchDevice
+    ? t(lang, 'freeChip.hintTouch')
+    : t(lang, 'freeChip.hintDesktop');
+  ui.freeChipAction.textContent = t(lang, 'freeChip.action');
+
+  // Controls drawer
+  ui.controlsDrawer.setAttribute('aria-label', t(lang, 'controls.drawerAria'));
+  ui.controlsTitle.textContent = t(lang, 'controls.title');
+  ui.controlsSub.textContent = t(lang, 'controls.subtitle');
+  ui.btnCloseControls.setAttribute('aria-label', t(lang, 'controls.closeAria'));
+  ui.datasetSectionTitle.textContent = t(lang, 'controls.datasetTitle');
+  ui.explodeSectionTitle.textContent = t(lang, 'controls.explodeTitle');
+  ui.sliderExplode.setAttribute('aria-label', t(lang, 'controls.explodeAria'));
+  ui.explodeLabelAssembled.textContent = t(lang, 'controls.explodeAssembled');
+  ui.explodeLabelSplit.textContent = t(lang, 'controls.explodeSplit');
+  ui.subsystemsSectionTitle.textContent = t(lang, 'controls.subsystemsTitle');
+
+  ui.toggleIrTitle.textContent = t(lang, 'controls.toggles.ir.title');
+  ui.toggleIrDesc.textContent = t(lang, 'controls.toggles.ir.desc');
+  ui.toggleViconTitle.textContent = t(lang, 'controls.toggles.vicon.title');
+  ui.toggleViconDesc.textContent = t(lang, 'controls.toggles.vicon.desc');
+  ui.toggleProxemicsTitle.textContent = t(lang, 'controls.toggles.proxemics.title');
+  ui.toggleProxemicsDesc.textContent = t(lang, 'controls.toggles.proxemics.desc');
+  ui.toggleAudioTitle.textContent = t(lang, 'controls.toggles.audio.title');
+  ui.toggleAudioDesc.textContent = t(lang, 'controls.toggles.audio.desc');
+  ui.toggleHotspotsTitle.textContent = t(lang, 'controls.toggles.hotspots.title');
+  ui.toggleHotspotsDesc.textContent = t(lang, 'controls.toggles.hotspots.desc');
+  ui.toggleLightsTitle.textContent = t(lang, 'controls.toggles.lights.title');
+  ui.toggleLightsDesc.textContent = t(lang, 'controls.toggles.lights.desc');
+
+  ui.navHelpTitle.textContent = t(lang, 'controls.navTitle');
+  ui.navHelpText.innerHTML = isTouchDevice
+    ? t(lang, 'controls.navHelpTouch')
+    : t(lang, 'controls.navHelpDesktop');
+
+  // Settings modal
+  ui.settingsTitle.textContent = t(lang, 'settings.title');
+  ui.settingsSubtitle.textContent = t(lang, 'settings.subtitle');
+  ui.btnCloseSettings.setAttribute('aria-label', t(lang, 'settings.closeAria'));
+  ui.settingsLangLabel.textContent = t(lang, 'settings.languageLabel');
+  ui.btnLangFr.textContent = t(lang, 'settings.langFr');
+  ui.btnLangEn.textContent = t(lang, 'settings.langEn');
+  ui.settingsThemeLabel.textContent = t(lang, 'settings.themeLabel');
+  ui.btnThemeDark.textContent = t(lang, 'settings.themeDark');
+  ui.btnThemeLight.textContent = t(lang, 'settings.themeLight');
+  ui.settingsTextSizeLabel.textContent = t(lang, 'settings.textSizeLabel');
+  ui.btnSizeNormal.textContent = t(lang, 'settings.textSizeNormal');
+  ui.btnSizeLarge.textContent = t(lang, 'settings.textSizeLarge');
+  ui.btnSizeXl.textContent = t(lang, 'settings.textSizeXl');
+  ui.settingsA11yLabel.textContent = t(lang, 'settings.a11yLabel');
+  ui.toggleHcTitle.textContent = t(lang, 'settings.highContrastTitle');
+  ui.toggleHcDesc.textContent = t(lang, 'settings.highContrastDesc');
+  ui.toggleRmTitle.textContent = t(lang, 'settings.reducedMotionTitle');
+  ui.toggleRmDesc.textContent = t(lang, 'settings.reducedMotionDesc');
+  ui.settingsKbdLabel.textContent = t(lang, 'settings.keyboardGuideTitle');
+  ui.settingsSrNote.textContent = t(lang, 'settings.screenReaderNote');
+  ui.btnResetPrefs.textContent = t(lang, 'settings.resetPreferences');
+
+  const hints = t(lang, 'settings.keyboardHints');
+  if (Array.isArray(hints)) {
+    ui.kbdGuideList.innerHTML = hints
+      .map(
+        (h) => `
+        <div class="kbd-row">
+          <span>${h.desc}</span>
+          <kbd>${h.keys}</kbd>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  // Lightbox
+  ui.lightboxDialog.setAttribute('aria-label', t(lang, 'lightbox.dialogAria'));
+  ui.btnCloseLightbox.setAttribute('aria-label', t(lang, 'lightbox.closeAria'));
+  ui.btnLightboxPrev.setAttribute('aria-label', t(lang, 'lightbox.prevAria'));
+  ui.btnLightboxNext.setAttribute('aria-label', t(lang, 'lightbox.nextAria'));
+
+  buildDatasetButtons();
+  buildChapterDots();
+  updateHotspotLabels();
+  renderChapterContent(appState.chapterIndex);
+
+  if (!ui.photoLightbox.hidden) {
+    renderLightboxSlide();
+  }
+}
+
+function applyPreferences(nextPrefs) {
+  prefs = { ...nextPrefs };
+  savePrefs(prefs);
+
+  const root = document.documentElement;
+  root.dataset.theme = prefs.theme;
+  root.dataset.textSize = prefs.textSize;
+  root.dataset.highContrast = String(prefs.highContrast);
+  root.dataset.reducedMotion = String(prefs.reducedMotion);
+
+  wilder.setTheme(prefs.theme);
+  wilder.setReducedMotion(prefs.reducedMotion);
+
+  // Sync Settings UI controls
+  ui.btnLangFr.classList.toggle('is-active', prefs.lang === 'fr');
+  ui.btnLangEn.classList.toggle('is-active', prefs.lang === 'en');
+  ui.btnThemeDark.classList.toggle('is-active', prefs.theme === 'dark');
+  ui.btnThemeLight.classList.toggle('is-active', prefs.theme === 'light');
+  ui.btnSizeNormal.classList.toggle('is-active', prefs.textSize === 'normal');
+  ui.btnSizeLarge.classList.toggle('is-active', prefs.textSize === 'large');
+  ui.btnSizeXl.classList.toggle('is-active', prefs.textSize === 'xl');
+  ui.toggleHighContrast.checked = prefs.highContrast;
+  ui.toggleReducedMotion.checked = prefs.reducedMotion;
+
+  applyLanguage(prefs.lang);
+}
+
+// =========================================================================
+// 8. SETTINGS MODAL & PHOTO LIGHTBOX CONTROLLERS
+// =========================================================================
+function setSettingsOpen(open) {
+  if (open) {
+    appState.lastFocusedBeforeModal = document.activeElement;
+    setControlsOpen(false);
+    ui.settingsBackdrop.hidden = false;
+    ui.btnSettings.classList.add('is-open');
+    ui.btnSettings.setAttribute('aria-expanded', 'true');
+    ui.btnCloseSettings.focus();
+  } else {
+    ui.settingsBackdrop.hidden = true;
+    ui.btnSettings.classList.remove('is-open');
+    ui.btnSettings.setAttribute('aria-expanded', 'false');
+    if (appState.lastFocusedBeforeModal && typeof appState.lastFocusedBeforeModal.focus === 'function') {
+      appState.lastFocusedBeforeModal.focus();
+      appState.lastFocusedBeforeModal = null;
+    }
+  }
+}
+
+function renderLightboxSlide() {
+  const photos = appState.lightboxPhotos;
+  if (!photos.length) return;
+  const photo = photos[appState.lightboxIndex];
+  const lang = prefs.lang;
+  const caption = localize(photo.caption, lang);
+
+  ui.lightboxImg.src = resolveAssetUrl(photo.src);
+  ui.lightboxImg.alt = caption;
+  ui.lightboxCaption.textContent = caption;
+  ui.lightboxCredit.textContent = `${t(lang, 'lightbox.creditPrefix')} ${photo.credit}`;
+
+  const hasMultiple = photos.length > 1;
+  ui.btnLightboxPrev.hidden = !hasMultiple;
+  ui.btnLightboxNext.hidden = !hasMultiple;
+}
+
+function openLightbox(photos, index, triggerEl) {
+  appState.lightboxPhotos = photos;
+  appState.lightboxIndex = index;
+  appState.lastFocusedBeforeModal = triggerEl || document.activeElement;
+  renderLightboxSlide();
+  ui.photoLightbox.hidden = false;
+  ui.btnCloseLightbox.focus();
+}
+
+function closeLightbox() {
+  if (ui.photoLightbox.hidden) return;
+  ui.photoLightbox.hidden = true;
+  ui.lightboxImg.src = '';
+  if (appState.lastFocusedBeforeModal && typeof appState.lastFocusedBeforeModal.focus === 'function') {
+    appState.lastFocusedBeforeModal.focus();
+    appState.lastFocusedBeforeModal = null;
+  }
+}
+
+function stepLightbox(delta) {
+  const len = appState.lightboxPhotos.length;
+  if (len <= 1) return;
+  appState.lightboxIndex = (appState.lightboxIndex + delta + len) % len;
+  renderLightboxSlide();
+}
+
+// =========================================================================
+// 9. EVENT WIRING (Buttons, Sliders, Modals, Swipe, Keyboard, Wall Tap)
 // =========================================================================
 ui.btnPrev.addEventListener('click', () => goToChapter(appState.chapterIndex - 1));
 ui.btnNext.addEventListener('click', () => goToChapter(appState.chapterIndex + 1));
@@ -312,6 +708,38 @@ ui.btnControls.addEventListener('click', () => {
 });
 ui.btnCloseControls.addEventListener('click', () => setControlsOpen(false));
 
+ui.btnSettings.addEventListener('click', () => {
+  setSettingsOpen(ui.settingsBackdrop.hidden);
+});
+ui.btnCloseSettings.addEventListener('click', () => setSettingsOpen(false));
+ui.settingsBackdrop.addEventListener('click', (e) => {
+  if (e.target === ui.settingsBackdrop) setSettingsOpen(false);
+});
+
+// Settings controls
+ui.btnLangFr.addEventListener('click', () => applyPreferences({ ...prefs, lang: 'fr' }));
+ui.btnLangEn.addEventListener('click', () => applyPreferences({ ...prefs, lang: 'en' }));
+ui.btnThemeDark.addEventListener('click', () => applyPreferences({ ...prefs, theme: 'dark' }));
+ui.btnThemeLight.addEventListener('click', () => applyPreferences({ ...prefs, theme: 'light' }));
+ui.btnSizeNormal.addEventListener('click', () => applyPreferences({ ...prefs, textSize: 'normal' }));
+ui.btnSizeLarge.addEventListener('click', () => applyPreferences({ ...prefs, textSize: 'large' }));
+ui.btnSizeXl.addEventListener('click', () => applyPreferences({ ...prefs, textSize: 'xl' }));
+ui.toggleHighContrast.addEventListener('change', () =>
+  applyPreferences({ ...prefs, highContrast: ui.toggleHighContrast.checked })
+);
+ui.toggleReducedMotion.addEventListener('change', () =>
+  applyPreferences({ ...prefs, reducedMotion: ui.toggleReducedMotion.checked })
+);
+ui.btnResetPrefs.addEventListener('click', () => applyPreferences({ ...DEFAULT_PREFS }));
+
+// Lightbox controls
+ui.btnCloseLightbox.addEventListener('click', closeLightbox);
+ui.btnLightboxPrev.addEventListener('click', () => stepLightbox(-1));
+ui.btnLightboxNext.addEventListener('click', () => stepLightbox(1));
+ui.photoLightbox.addEventListener('click', (e) => {
+  if (e.target === ui.photoLightbox) closeLightbox();
+});
+
 ui.btnResetView.addEventListener('click', () => {
   const ch = CHAPTERS[appState.chapterIndex];
   flyTo(ch.camera.pos, ch.camera.target, 0.85);
@@ -321,7 +749,9 @@ ui.btnResetView.addEventListener('click', () => {
 function setSheetExpanded(expanded) {
   ui.storyPanel.classList.toggle('is-expanded', expanded);
   ui.sheetHandle.setAttribute('aria-expanded', String(expanded));
-  ui.sheetHandleLabel.textContent = expanded ? 'Hide Details' : 'Details';
+  ui.sheetHandleLabel.textContent = expanded
+    ? t(prefs.lang, 'story.hide')
+    : t(prefs.lang, 'story.details');
 }
 
 ui.sheetHandle.addEventListener('click', () => {
@@ -413,8 +843,12 @@ function tryWallTouchAt(clientX, clientY) {
       lastWallHitTime = now;
       const info = wallContent.addTouchRipple(u, v);
       wilder.triggerTouchMarker(hit);
+      const lang = prefs.lang;
+      const prefix = t(lang, 'toast.prefix');
+      const tileLbl = t(lang, 'toast.tile');
+      const nodeLbl = t(lang, 'toast.node');
       showTouchToast(
-        `IR TOUCH · (${info.px.toLocaleString()}, ${info.py.toLocaleString()}) px · Tile C${String(info.col).padStart(2, '0')}·R${info.row} · Node 0${info.nodeIdx}`
+        `${prefix} · (${info.px.toLocaleString()}, ${info.py.toLocaleString()}) px · ${tileLbl} C${String(info.col).padStart(2, '0')}·R${info.row} · ${nodeLbl} 0${info.nodeIdx}`
       );
       return true;
     }
@@ -456,7 +890,30 @@ function showTouchToast(msg) {
 
 // Desktop keyboard navigation
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!ui.photoLightbox.hidden) {
+      closeLightbox();
+      return;
+    }
+    if (!ui.settingsBackdrop.hidden) {
+      setSettingsOpen(false);
+      return;
+    }
+    if (!ui.controlsDrawer.hidden) {
+      setControlsOpen(false);
+      return;
+    }
+  }
+
+  if (!ui.photoLightbox.hidden) {
+    if (e.key === 'ArrowRight') stepLightbox(1);
+    else if (e.key === 'ArrowLeft') stepLightbox(-1);
+    return;
+  }
+
+  if (!ui.settingsBackdrop.hidden) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
   if (e.key === 'ArrowRight') goToChapter(appState.chapterIndex + 1);
   else if (e.key === 'ArrowLeft') goToChapter(appState.chapterIndex - 1);
   else if (e.key >= '1' && e.key <= '8') goToChapter(Number(e.key) - 1);
@@ -474,7 +931,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // =========================================================================
-// 7. RESPONSIVE RESIZE & ORIENTATION HANDLER
+// 10. RESPONSIVE RESIZE & ORIENTATION HANDLER
 // =========================================================================
 function onResize() {
   const w = window.innerWidth;
@@ -490,7 +947,7 @@ window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
 
 // =========================================================================
-// 8. 3D HOTSPOT PROJECTION & MAIN ANIMATION LOOP
+// 11. 3D HOTSPOT PROJECTION & MAIN ANIMATION LOOP
 // =========================================================================
 const projVec = new THREE.Vector3();
 
@@ -535,7 +992,8 @@ function updateHotspots() {
   }
 }
 
-// Initialize Chapter 1 immediately without fly-lag
+// Apply saved/default preferences (French first!) and initialize Chapter 1 immediately
+applyPreferences(prefs);
 goToChapter(0, { instant: true });
 
 const clock = new THREE.Clock();

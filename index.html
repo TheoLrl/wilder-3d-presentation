@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>WILDER — Interactive 3D Presentation | ILDA Laboratory, Paris-Saclay</title>
+    <title>WILDER — Présentation 3D Interactive | Laboratoire ILDA, Paris-Saclay</title>
     <meta
       name="description"
-      content="Explore the WILDER ultra-high-resolution interactive wall-sized display (75 Planar screens, 69.12 Mpx, 32-point PQ Labs IR touch, 12-camera VICON tracking, 5x RTX 6000 Ada cluster) at ILDA / LISN, Université Paris-Saclay in interactive 3D."
+      content="Explorez en 3D interactive le mur d’affichage très haute résolution WILDER (75 dalles Planar, 69,12 Mpx, tactile IR PQ Labs 32 points, suivi VICON 12 caméras, cluster 5× RTX 6000 Ada) au laboratoire ILDA / LISN, Université Paris-Saclay."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,10 +21,13 @@
   <body>
     <div id="app">
       <!-- Fullscreen Responsive Three.js Viewport -->
-      <canvas id="wilder-canvas" aria-label="Interactive 3D model of the WILDER wall-sized display at ILDA Saclay"></canvas>
+      <canvas
+        id="wilder-canvas"
+        aria-label="Modèle 3D interactif du mur d’affichage WILDER au laboratoire ILDA Saclay"
+      ></canvas>
 
       <!-- 3D Projected Hotspot Layer -->
-      <div id="hotspots-layer" aria-label="Interactive 3D component markers"></div>
+      <div id="hotspots-layer" aria-label="Repères interactifs des composants 3D"></div>
 
       <!-- Top Floating Header -->
       <header class="top-bar">
@@ -34,16 +37,17 @@
             <span></span><span></span><span></span>
           </div>
           <div class="brand-text">
-            <h1>WILDER</h1>
-            <p class="brand-sub">ILDA · LISN · Inria Paris-Saclay</p>
+            <h1 id="brand-title">WILDER</h1>
+            <p id="brand-sub" class="brand-sub">ILDA · LISN · Inria Paris-Saclay</p>
           </div>
         </div>
 
-        <nav class="top-actions" aria-label="View controls">
-          <div class="mode-switch" role="group" aria-label="Exploration mode">
-            <button id="btn-mode-tour" class="mode-btn is-active" type="button">Tour</button>
-            <button id="btn-mode-free" class="mode-btn" type="button">Free 3D</button>
+        <nav id="top-nav" class="top-actions" aria-label="Contrôles de vue">
+          <div id="mode-switch" class="mode-switch" role="group" aria-label="Mode d’exploration">
+            <button id="btn-mode-tour" class="mode-btn is-active" type="button">Visite</button>
+            <button id="btn-mode-free" class="mode-btn" type="button">3D Libre</button>
           </div>
+
           <button
             id="btn-controls"
             class="icon-text-btn"
@@ -59,14 +63,30 @@
               <line x1="4" y1="18" x2="20" y2="18" />
               <circle cx="11" cy="18" r="2" fill="currentColor" />
             </svg>
-            <span class="btn-label">Lab Controls</span>
+            <span id="label-controls-btn" class="btn-label">Contrôles Labo</span>
           </button>
+
+          <button
+            id="btn-settings"
+            class="icon-text-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="settings-modal"
+            aria-label="Ouvrir les paramètres et l’accessibilité"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.09H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span id="label-settings-btn" class="btn-label">Paramètres</span>
+          </button>
+
           <button
             id="btn-reset-view"
             class="icon-btn"
             type="button"
-            title="Reset camera view (R)"
-            aria-label="Reset camera view"
+            title="Réinitialiser la vue caméra (R)"
+            aria-label="Réinitialiser la vue caméra"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -83,30 +103,30 @@
       </div>
 
       <!-- Guided Tour Editorial Card (Desktop Side Card / Mobile Collapsible Bottom Sheet) -->
-      <aside id="story-panel" class="story-panel" aria-label="Chapter information">
+      <aside id="story-panel" class="story-panel" aria-label="Informations du chapitre">
         <button
           id="sheet-handle"
           class="sheet-handle"
           type="button"
           aria-expanded="false"
-          aria-label="Toggle chapter technical details"
+          aria-label="Afficher ou masquer les détails techniques du chapitre"
         >
           <span class="handle-bar"></span>
-          <span id="sheet-handle-label" class="handle-label">Details</span>
+          <span id="sheet-handle-label" class="handle-label">Détails</span>
         </button>
 
         <div class="story-header">
           <div class="story-meta">
             <span id="chapter-num" class="chapter-num">01 / 08</span>
-            <span id="chapter-kicker" class="chapter-kicker">ILDA Laboratory · LISN · Paris-Saclay</span>
+            <span id="chapter-kicker" class="chapter-kicker">ILDA · LISN · Paris-Saclay</span>
           </div>
           <div class="chapter-nav">
-            <button id="btn-prev" class="nav-arrow" type="button" aria-label="Previous chapter">
+            <button id="btn-prev" class="nav-arrow" type="button" aria-label="Chapitre précédent">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="15 18 9 12 15 6" />
               </svg>
             </button>
-            <button id="btn-next" class="nav-arrow" type="button" aria-label="Next chapter">
+            <button id="btn-next" class="nav-arrow" type="button" aria-label="Chapitre suivant">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 18 15 12 9 6" />
               </svg>
@@ -114,32 +134,36 @@
           </div>
         </div>
 
-        <h2 id="chapter-title" class="chapter-title">WILDER Ultra-Wall</h2>
+        <h2 id="chapter-title" class="chapter-title">Ultra-Mur WILDER</h2>
 
         <div id="chapter-metrics" class="metrics-grid"></div>
 
         <div class="story-body">
           <p id="chapter-summary" class="chapter-summary"></p>
+          <div id="chapter-photos" class="chapter-photos" hidden>
+            <h3 id="photos-heading" class="photos-heading">Photos du laboratoire</h3>
+            <div id="photos-strip" class="photos-strip"></div>
+          </div>
           <ul id="chapter-details" class="chapter-details"></ul>
         </div>
 
-        <div id="chapter-dots" class="chapter-dots" role="tablist" aria-label="Chapters"></div>
+        <div id="chapter-dots" class="chapter-dots" role="tablist" aria-label="Chapitres"></div>
       </aside>
 
       <!-- Free Mode Quick Re-open Chip -->
       <button id="free-browse-chip" class="free-chip" type="button" hidden>
-        <span id="free-chip-hint">Drag to orbit · Tap wall for IR touch</span>
-        <span class="free-chip-action">Open Tour</span>
+        <span id="free-chip-hint">Glisser pour orbiter · Cliquer sur le mur pour le tactile IR</span>
+        <span id="free-chip-action" class="free-chip-action">Ouvrir la visite</span>
       </button>
 
       <!-- Collapsible Lab Controls Drawer -->
-      <aside id="controls-drawer" class="controls-drawer" aria-label="WILDER Interactive Controls" hidden>
+      <aside id="controls-drawer" class="controls-drawer" aria-label="Contrôles interactifs WILDER" hidden>
         <div class="drawer-header">
           <div>
-            <h3 class="drawer-title">Lab Controls</h3>
-            <p class="drawer-sub">Configure display &amp; hardware layers</p>
+            <h3 id="controls-title" class="drawer-title">Contrôles Labo</h3>
+            <p id="controls-sub" class="drawer-sub">Configurer l’affichage et les couches matérielles</p>
           </div>
-          <button id="btn-close-controls" class="icon-btn" type="button" aria-label="Close lab controls">
+          <button id="btn-close-controls" class="icon-btn" type="button" aria-label="Fermer les contrôles labo">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -151,7 +175,7 @@
           <!-- Dataset Switcher -->
           <section class="control-section">
             <div class="section-head">
-              <h4>Wall Dataset (69.12 Mpx)</h4>
+              <h4 id="dataset-section-title">Jeu de données mur (69,12 Mpx)</h4>
               <span id="active-software-tag" class="mono-tag">hypatia-vis</span>
             </div>
             <div id="dataset-buttons" class="dataset-grid"></div>
@@ -160,7 +184,7 @@
           <!-- Exploded Hardware View -->
           <section class="control-section">
             <div class="section-head">
-              <h4>Exploded Hardware View</h4>
+              <h4 id="explode-section-title">Vue éclatée matérielle</h4>
               <span id="explode-readout" class="mono-tag">0%</span>
             </div>
             <input
@@ -170,64 +194,64 @@
               min="0"
               max="100"
               value="0"
-              aria-label="Exploded view separation percentage"
+              aria-label="Pourcentage de séparation de la vue éclatée"
             />
             <div class="slider-labels">
-              <span>Assembled</span>
-              <span>4 Layers Split</span>
+              <span id="explode-label-assembled">Assemblé</span>
+              <span id="explode-label-split">4 couches séparées</span>
             </div>
           </section>
 
           <!-- Hardware & Visualization Layer Toggles -->
           <section class="control-section">
             <div class="section-head">
-              <h4>Subsystems &amp; Overlays</h4>
+              <h4 id="subsystems-section-title">Sous-systèmes et calques</h4>
             </div>
             <div class="toggle-list">
               <label class="toggle-row">
                 <span>
-                  <strong>PQ Labs IR Grid</strong>
-                  <small>32-point optical light curtain</small>
+                  <strong id="toggle-ir-title">Grille IR PQ Labs</strong>
+                  <small id="toggle-ir-desc">Rideau optique 32 points</small>
                 </span>
                 <input id="toggle-ir" type="checkbox" />
               </label>
 
               <label class="toggle-row">
                 <span>
-                  <strong>VICON 12-Cam Frustums</strong>
-                  <small>6-DoF tracking cones &amp; rays</small>
+                  <strong id="toggle-vicon-title">Cônes VICON 12 caméras</strong>
+                  <small id="toggle-vicon-desc">Volumes et rayons de suivi 6-DoF</small>
                 </span>
                 <input id="toggle-vicon" type="checkbox" />
               </label>
 
               <label class="toggle-row">
                 <span>
-                  <strong>Researchers &amp; Proxemics</strong>
-                  <small>1.75 m scale &amp; interaction zones</small>
+                  <strong id="toggle-proxemics-title">Chercheurs et proxémique</strong>
+                  <small id="toggle-proxemics-desc">Échelle 1,75 m et zones d’interaction</small>
                 </span>
                 <input id="toggle-proxemics" type="checkbox" checked />
               </label>
 
               <label class="toggle-row">
                 <span>
-                  <strong>Spatial Audio Array</strong>
-                  <small>8-speaker 3D acoustic waves</small>
+                  <strong id="toggle-audio-title">Système audio spatial</strong>
+                  <small id="toggle-audio-desc">Ondes acoustiques 3D sur 8 enceintes</small>
                 </span>
                 <input id="toggle-audio" type="checkbox" />
               </label>
 
               <label class="toggle-row">
                 <span>
-                  <strong>3D Component Pins</strong>
-                  <small>Clickable hardware annotations</small>
+                  <strong id="toggle-hotspots-title">Repères 3D cliquables</strong>
+                  <small id="toggle-hotspots-desc">Annotations matérielles interactives</small>
                 </span>
                 <input id="toggle-hotspots" type="checkbox" checked />
               </label>
 
               <label class="toggle-row">
                 <span>
-                  <strong>Lab Studio Lighting</strong>
-                  <small>Brighten room for rear inspection</small>
+                  <strong id="toggle-lights-title">Éclairage studio labo</strong>
+                  <small id="toggle-lights-desc">Éclairer la salle pour inspecter l’arrière</small>
                 </span>
                 <input id="toggle-lights" type="checkbox" />
               </label>
@@ -236,13 +260,150 @@
 
           <!-- Navigation Reference -->
           <section class="control-section nav-help">
-            <h4>Navigation</h4>
+            <h4 id="nav-help-title">Navigation</h4>
             <p id="nav-help-text">
-              Drag to orbit · Right-drag to pan · Scroll to zoom · Click directly on the 75-tile wall to test PQ Labs IR touch coordinates · Keys <code>1–8</code> jump chapters.
+              Glisser pour orbiter · Clic droit pour déplacer · Molette pour zoomer · Cliquer directement sur le mur de 75 dalles pour tester les coordonnées tactiles IR PQ Labs · Touches <code>1–8</code> pour changer de chapitre.
             </p>
           </section>
         </div>
       </aside>
+
+      <!-- Settings & Accessibility Modal -->
+      <div id="settings-backdrop" class="modal-backdrop" hidden>
+        <div
+          id="settings-modal"
+          class="settings-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+        >
+          <div class="drawer-header">
+            <div>
+              <h3 id="settings-title" class="drawer-title">Paramètres &amp; Accessibilité</h3>
+              <p id="settings-subtitle" class="drawer-sub">Langue, apparence et confort de lecture</p>
+            </div>
+            <button id="btn-close-settings" class="icon-btn" type="button" aria-label="Fermer les paramètres">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="drawer-scroll settings-body">
+            <!-- Language Switcher -->
+            <section class="control-section">
+              <div class="section-head">
+                <h4 id="settings-lang-label">Langue</h4>
+              </div>
+              <div class="segmented-group" role="group" aria-labelledby="settings-lang-label">
+                <button id="btn-lang-fr" class="segmented-btn is-active" type="button" data-lang="fr">Français</button>
+                <button id="btn-lang-en" class="segmented-btn" type="button" data-lang="en">English</button>
+              </div>
+            </section>
+
+            <!-- Appearance (Dark / Light) -->
+            <section class="control-section">
+              <div class="section-head">
+                <h4 id="settings-theme-label">Apparence</h4>
+              </div>
+              <div class="segmented-group" role="group" aria-labelledby="settings-theme-label">
+                <button id="btn-theme-dark" class="segmented-btn is-active" type="button" data-theme="dark">Sombre</button>
+                <button id="btn-theme-light" class="segmented-btn" type="button" data-theme="light">Clair</button>
+              </div>
+            </section>
+
+            <!-- Text Size -->
+            <section class="control-section">
+              <div class="section-head">
+                <h4 id="settings-textsize-label">Taille du texte</h4>
+              </div>
+              <div class="segmented-group" role="group" aria-labelledby="settings-textsize-label">
+                <button id="btn-size-normal" class="segmented-btn is-active" type="button" data-text-size="normal">Normal</button>
+                <button id="btn-size-large" class="segmented-btn" type="button" data-text-size="large">Grand</button>
+                <button id="btn-size-xl" class="segmented-btn" type="button" data-text-size="xl">Très grand</button>
+              </div>
+            </section>
+
+            <!-- Accessibility Toggles -->
+            <section class="control-section">
+              <div class="section-head">
+                <h4 id="settings-a11y-label">Accessibilité</h4>
+              </div>
+              <div class="toggle-list">
+                <label class="toggle-row">
+                  <span>
+                    <strong id="toggle-hc-title">Contraste élevé</strong>
+                    <small id="toggle-hc-desc">Renforce les bordures et la lisibilité du texte</small>
+                  </span>
+                  <input id="toggle-high-contrast" type="checkbox" />
+                </label>
+
+                <label class="toggle-row">
+                  <span>
+                    <strong id="toggle-rm-title">Mouvement réduit</strong>
+                    <small id="toggle-rm-desc">Désactive les transitions caméra et animations</small>
+                  </span>
+                  <input id="toggle-reduced-motion" type="checkbox" />
+                </label>
+              </div>
+            </section>
+
+            <!-- Keyboard & Touch Guide -->
+            <section class="control-section">
+              <div class="section-head">
+                <h4 id="settings-kbd-label">Guide clavier &amp; tactile</h4>
+              </div>
+              <div id="kbd-guide-list" class="kbd-guide"></div>
+              <p id="settings-sr-note" class="sr-note"></p>
+            </section>
+
+            <div class="settings-footer">
+              <button id="btn-reset-prefs" class="secondary-btn" type="button">
+                Réinitialiser les préférences
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Photo Lightbox Modal -->
+      <div id="photo-lightbox" class="lightbox-backdrop" hidden>
+        <div
+          id="lightbox-dialog"
+          class="lightbox-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Visionneuse photo"
+        >
+          <button id="btn-close-lightbox" class="icon-btn lightbox-close" type="button" aria-label="Fermer la visionneuse">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+
+          <button id="btn-lightbox-prev" class="icon-btn lightbox-nav lightbox-prev" type="button" aria-label="Photo précédente">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+
+          <figure class="lightbox-figure">
+            <img id="lightbox-img" class="lightbox-img" src="" alt="" />
+            <figcaption class="lightbox-meta">
+              <p id="lightbox-caption" class="lightbox-caption"></p>
+              <p id="lightbox-credit" class="lightbox-credit"></p>
+            </figcaption>
+          </figure>
+
+          <button id="btn-lightbox-next" class="icon-btn lightbox-nav lightbox-next" type="button" aria-label="Photo suivante">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

@@ -1,26 +1,26 @@
 import * as THREE from 'three';
 
-function createFloorTextures() {
+function createFloorTextures(isLight = false) {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#14181e';
+  ctx.fillStyle = isLight ? '#dce2ea' : '#14181e';
   ctx.fillRect(0, 0, size, size);
 
   // Subtle architectural concrete micro-grain
   for (let i = 0; i < 6500; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const v = 18 + Math.floor(Math.random() * 14);
+    const v = isLight ? 205 + Math.floor(Math.random() * 18) : 18 + Math.floor(Math.random() * 14);
     ctx.fillStyle = `rgb(${v}, ${v + 3}, ${v + 7})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
   // Architectural floor tile expansion joints
-  ctx.strokeStyle = 'rgba(6, 8, 12, 0.55)';
+  ctx.strokeStyle = isLight ? 'rgba(130, 145, 165, 0.45)' : 'rgba(6, 8, 12, 0.55)';
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, size - 2, size - 2);
   ctx.beginPath();
@@ -365,9 +365,10 @@ export function buildWilderScene(scene, wallContent) {
   const roomGroup = new THREE.Group();
   scene.add(roomGroup);
 
-  const floorTex = createFloorTextures();
+  const darkFloorTex = createFloorTextures(false);
+  const lightFloorTex = createFloorTextures(true);
   const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTex,
+    map: darkFloorTex,
     roughness: 0.72,
     metalness: 0.14,
   });
@@ -1143,6 +1144,8 @@ export function buildWilderScene(scene, wallContent) {
   let targetExplode = 0;
   let targetLabLights = 0;
   let currentLabLights = 0;
+  let isLightTheme = false;
+  let isReducedMotion = false;
 
   return {
     touchHitPlane,
@@ -1154,6 +1157,45 @@ export function buildWilderScene(scene, wallContent) {
     },
     setExplodeTarget(val) {
       targetExplode = THREE.MathUtils.clamp(val, 0, 1);
+    },
+    setTheme(theme) {
+      isLightTheme = theme === 'light';
+      if (isLightTheme) {
+        scene.background.setHex(0xe8edf3);
+        if (scene.fog) {
+          scene.fog.color.setHex(0xe8edf3);
+          scene.fog.density = 0.02;
+        }
+        floorMat.map = lightFloorTex;
+        floorMat.roughness = 0.82;
+        floorMat.metalness = 0.06;
+        floorMat.needsUpdate = true;
+        backWallMat.color.setHex(0xd6dee8);
+        slatMat.color.setHex(0xc2ccd8);
+        hemiLight.color.setHex(0xffffff);
+        hemiLight.groundColor.setHex(0xc4ceda);
+        keyLight.color.setHex(0xffffff);
+        rimLight.intensity = 0.8;
+      } else {
+        scene.background.setHex(0x0c1015);
+        if (scene.fog) {
+          scene.fog.color.setHex(0x0c1015);
+          scene.fog.density = 0.036;
+        }
+        floorMat.map = darkFloorTex;
+        floorMat.roughness = 0.72;
+        floorMat.metalness = 0.14;
+        floorMat.needsUpdate = true;
+        backWallMat.color.setHex(0x12161c);
+        slatMat.color.setHex(0x1a2029);
+        hemiLight.color.setHex(0xcfe0f2);
+        hemiLight.groundColor.setHex(0x1c2129);
+        keyLight.color.setHex(0xf6f8fc);
+        rimLight.intensity = 0.55;
+      }
+    },
+    setReducedMotion(enabled) {
+      isReducedMotion = Boolean(enabled);
     },
     setLayerState({ irGrid, viconFrustums, proxemics, audioWaves, labLights }) {
       if (typeof irGrid === 'boolean') {
@@ -1174,8 +1216,8 @@ export function buildWilderScene(scene, wallContent) {
       }
     },
     update(dt, elapsed) {
-      // Smoothly interpolate exploded engineering view
-      const expLerp = 1 - Math.exp(-dt * 6.5);
+      // Smoothly interpolate exploded engineering view (instant in reduced motion)
+      const expLerp = isReducedMotion ? 1 : 1 - Math.exp(-dt * 6.5);
       currentExplode += (targetExplode - currentExplode) * expLerp;
 
       touchFrameLayer.position.z = currentExplode * 0.72;
@@ -1190,38 +1232,45 @@ export function buildWilderScene(scene, wallContent) {
 
       // Animate 3D wall touch hit marker ring
       if (touchMarkerAge < 1.8) {
-        touchMarkerAge += dt;
+        touchMarkerAge += isReducedMotion ? 0.6 : dt;
         const p = Math.min(1, touchMarkerAge / 1.8);
-        const s = 1 + p * 3.4;
+        const s = isReducedMotion ? 1.8 : 1 + p * 3.4;
         touchMarker3D.scale.set(s, s, 1);
         touchMarker3D.material.opacity = (1 - p) * 0.9;
       } else if (touchMarker3D.material.opacity > 0) {
         touchMarker3D.material.opacity = 0;
       }
 
-      // Smoothly interpolate Demo Room vs Lab Studio Lights
+      // Smoothly interpolate Demo Room vs Lab Studio Lights (respecting Light/Dark theme)
       currentLabLights += (targetLabLights - currentLabLights) * expLerp;
-      hemiLight.intensity = THREE.MathUtils.lerp(0.45, 1.35, currentLabLights);
-      keyLight.intensity = THREE.MathUtils.lerp(0.85, 2.05, currentLabLights);
-      labSpot1.intensity = THREE.MathUtils.lerp(0.25, 2.4, currentLabLights);
-      labSpot2.intensity = THREE.MathUtils.lerp(0.25, 2.4, currentLabLights);
+      const hemiBase = isLightTheme ? 1.25 : 0.45;
+      const hemiMax = isLightTheme ? 1.75 : 1.35;
+      const keyBase = isLightTheme ? 1.65 : 0.85;
+      const keyMax = isLightTheme ? 2.3 : 2.05;
+      const spotBase = isLightTheme ? 1.15 : 0.25;
+      const spotMax = isLightTheme ? 2.5 : 2.4;
+
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiBase, hemiMax, currentLabLights);
+      keyLight.intensity = THREE.MathUtils.lerp(keyBase, keyMax, currentLabLights);
+      labSpot1.intensity = THREE.MathUtils.lerp(spotBase, spotMax, currentLabLights);
+      labSpot2.intensity = THREE.MathUtils.lerp(spotBase, spotMax, currentLabLights);
       screenMat.emissiveIntensity = THREE.MathUtils.lerp(0.96, 0.82, currentLabLights);
 
       // Animate fiber-optic cluster data pulses flowing to WILDER
       for (const dp of dataPulses) {
-        const t = (elapsed * 0.28 + dp.offset) % 1;
+        const t = isReducedMotion ? dp.offset : (elapsed * 0.28 + dp.offset) % 1;
         conduitCurve.getPointAt(t, dp.mesh.position);
       }
 
       // Animate IR light curtain shimmer
       if (irGridGroup.visible) {
-        irLinesMat.opacity = 0.22 + Math.sin(elapsed * 3.2) * 0.1;
+        irLinesMat.opacity = isReducedMotion ? 0.28 : 0.22 + Math.sin(elapsed * 3.2) * 0.1;
       }
 
       // Animate 8-speaker spatialized acoustic wavefronts
       if (audioWavesGroup.visible) {
         for (const aw of audioWaveRings) {
-          const p = (elapsed * 0.55 + aw.phase) % 1;
+          const p = isReducedMotion ? (aw.phase % 1) : (elapsed * 0.55 + aw.phase) % 1;
           const sc = 0.5 + p * 4.2;
           aw.ring.scale.set(sc, sc, 1);
           aw.ring.position.z = 0.12 + p * 1.35;
@@ -1231,8 +1280,8 @@ export function buildWilderScene(scene, wallContent) {
 
       // Subtle living motion on Researcher 2's mid-air pointer beam
       if (proxemicsGroup.visible) {
-        const px = 1.55 + Math.sin(elapsed * 0.85) * 0.42;
-        const py = 1.82 + Math.cos(elapsed * 1.15) * 0.24;
+        const px = isReducedMotion ? 1.55 : 1.55 + Math.sin(elapsed * 0.85) * 0.42;
+        const py = isReducedMotion ? 1.82 : 1.82 + Math.cos(elapsed * 1.15) * 0.24;
         pointerDot.position.set(px, py, 0.03);
         const posArr = pointerBeam.geometry.attributes.position.array;
         posArr[3] = px;
