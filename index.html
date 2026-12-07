@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>WILDER — Interactive 3D Presentation | ILDA Laboratory, Paris-Saclay</title>
+    <meta
+      name="description"
+      content="Explore the WILDER ultra-high-resolution interactive wall-sized display (75 Planar screens, 69.12 Mpx, 32-point PQ Labs IR touch, 12-camera VICON tracking, 5x RTX 6000 Ada cluster) at ILDA / LISN, Université Paris-Saclay in interactive 3D."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Fullscreen Responsive Three.js Viewport -->
+      <canvas id="wilder-canvas" aria-label="Interactive 3D model of the WILDER wall-sized display at ILDA Saclay"></canvas>
+
+      <!-- 3D Projected Hotspot Layer -->
+      <div id="hotspots-layer" aria-label="Interactive 3D component markers"></div>
+
+      <!-- Top Floating Header -->
+      <header class="top-bar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+          <div class="brand-text">
+            <h1>WILDER</h1>
+            <p class="brand-sub">ILDA · LISN · Inria Paris-Saclay</p>
+          </div>
+        </div>
+
+        <nav class="top-actions" aria-label="View controls">
+          <div class="mode-switch" role="group" aria-label="Exploration mode">
+            <button id="btn-mode-tour" class="mode-btn is-active" type="button">Tour</button>
+            <button id="btn-mode-free" class="mode-btn" type="button">Free 3D</button>
+          </div>
+          <button
+            id="btn-controls"
+            class="icon-text-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="controls-drawer"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <circle cx="9" cy="6" r="2" fill="currentColor" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <circle cx="15" cy="12" r="2" fill="currentColor" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+              <circle cx="11" cy="18" r="2" fill="currentColor" />
+            </svg>
+            <span class="btn-label">Lab Controls</span>
+          </button>
+          <button
+            id="btn-reset-view"
+            class="icon-btn"
+            type="button"
+            title="Reset camera view (R)"
+            aria-label="Reset camera view"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+        </nav>
+      </header>
+
+      <!-- Live Interactive Wall Touch Telemetry Toast -->
+      <div id="touch-toast" class="touch-toast" role="status" aria-live="polite">
+        <span class="toast-dot"></span>
+        <span id="touch-toast-text"></span>
+      </div>
+
+      <!-- Guided Tour Editorial Card (Desktop Side Card / Mobile Collapsible Bottom Sheet) -->
+      <aside id="story-panel" class="story-panel" aria-label="Chapter information">
+        <button
+          id="sheet-handle"
+          class="sheet-handle"
+          type="button"
+          aria-expanded="false"
+          aria-label="Toggle chapter technical details"
+        >
+          <span class="handle-bar"></span>
+          <span id="sheet-handle-label" class="handle-label">Details</span>
+        </button>
+
+        <div class="story-header">
+          <div class="story-meta">
+            <span id="chapter-num" class="chapter-num">01 / 08</span>
+            <span id="chapter-kicker" class="chapter-kicker">ILDA Laboratory · LISN · Paris-Saclay</span>
+          </div>
+          <div class="chapter-nav">
+            <button id="btn-prev" class="nav-arrow" type="button" aria-label="Previous chapter">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <button id="btn-next" class="nav-arrow" type="button" aria-label="Next chapter">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <h2 id="chapter-title" class="chapter-title">WILDER Ultra-Wall</h2>
+
+        <div id="chapter-metrics" class="metrics-grid"></div>
+
+        <div class="story-body">
+          <p id="chapter-summary" class="chapter-summary"></p>
+          <ul id="chapter-details" class="chapter-details"></ul>
+        </div>
+
+        <div id="chapter-dots" class="chapter-dots" role="tablist" aria-label="Chapters"></div>
+      </aside>
+
+      <!-- Free Mode Quick Re-open Chip -->
+      <button id="free-browse-chip" class="free-chip" type="button" hidden>
+        <span id="free-chip-hint">Drag to orbit · Tap wall for IR touch</span>
+        <span class="free-chip-action">Open Tour</span>
+      </button>
+
+      <!-- Collapsible Lab Controls Drawer -->
+      <aside id="controls-drawer" class="controls-drawer" aria-label="WILDER Interactive Controls" hidden>
+        <div class="drawer-header">
+          <div>
+            <h3 class="drawer-title">Lab Controls</h3>
+            <p class="drawer-sub">Configure display &amp; hardware layers</p>
+          </div>
+          <button id="btn-close-controls" class="icon-btn" type="button" aria-label="Close lab controls">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="drawer-scroll">
+          <!-- Dataset Switcher -->
+          <section class="control-section">
+            <div class="section-head">
+              <h4>Wall Dataset (69.12 Mpx)</h4>
+              <span id="active-software-tag" class="mono-tag">hypatia-vis</span>
+            </div>
+            <div id="dataset-buttons" class="dataset-grid"></div>
+          </section>
+
+          <!-- Exploded Hardware View -->
+          <section class="control-section">
+            <div class="section-head">
+              <h4>Exploded Hardware View</h4>
+              <span id="explode-readout" class="mono-tag">0%</span>
+            </div>
+            <input
+              id="slider-explode"
+              class="range-slider"
+              type="range"
+              min="0"
+              max="100"
+              value="0"
+              aria-label="Exploded view separation percentage"
+            />
+            <div class="slider-labels">
+              <span>Assembled</span>
+              <span>4 Layers Split</span>
+            </div>
+          </section>
+
+          <!-- Hardware & Visualization Layer Toggles -->
+          <section class="control-section">
+            <div class="section-head">
+              <h4>Subsystems &amp; Overlays</h4>
+            </div>
+            <div class="toggle-list">
+              <label class="toggle-row">
+                <span>
+                  <strong>PQ Labs IR Grid</strong>
+                  <small>32-point optical light curtain</small>
+                </span>
+                <input id="toggle-ir" type="checkbox" />
+              </label>
+
+              <label class="toggle-row">
+                <span>
+                  <strong>VICON 12-Cam Frustums</strong>
+                  <small>6-DoF tracking cones &amp; rays</small>
+                </span>
+                <input id="toggle-vicon" type="checkbox" />
+              </label>
+
+              <label class="toggle-row">
+                <span>
+                  <strong>Researchers &amp; Proxemics</strong>
+                  <small>1.75 m scale &amp; interaction zones</small>
+                </span>
+                <input id="toggle-proxemics" type="checkbox" checked />
+              </label>
+
+              <label class="toggle-row">
+                <span>
+                  <strong>Spatial Audio Array</strong>
+                  <small>8-speaker 3D acoustic waves</small>
+                </span>
+                <input id="toggle-audio" type="checkbox" />
+              </label>
+
+              <label class="toggle-row">
+                <span>
+                  <strong>3D Component Pins</strong>
+                  <small>Clickable hardware annotations</small>
+                </span>
+                <input id="toggle-hotspots" type="checkbox" checked />
+              </label>
+
+              <label class="toggle-row">
+                <span>
+                  <strong>Lab Studio Lighting</strong>
+                  <small>Brighten room for rear inspection</small>
+                </span>
+                <input id="toggle-lights" type="checkbox" />
+              </label>
+            </div>
+          </section>
+
+          <!-- Navigation Reference -->
+          <section class="control-section nav-help">
+            <h4>Navigation</h4>
+            <p id="nav-help-text">
+              Drag to orbit · Right-drag to pan · Scroll to zoom · Click directly on the 75-tile wall to test PQ Labs IR touch coordinates · Keys <code>1–8</code> jump chapters.
+            </p>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
