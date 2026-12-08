@@ -7,6 +7,7 @@ import * as THREE from 'three';
  */
 export class WallContentRenderer {
   constructor() {
+    this.qualityMode = 'high';
     this.width = 2400;
     this.height = 800; // Exact 3:1 aspect ratio matching 14400 x 4800
     this.cols = 15;
@@ -40,6 +41,23 @@ export class WallContentRenderer {
     this.texture.magFilter = THREE.LinearFilter;
 
     this.setMode('euclid');
+  }
+
+  setQualityMode(mode) {
+    const next = mode === 'low' ? 'low' : 'high';
+    if (next === this.qualityMode) return;
+    this.qualityMode = next;
+    this.width = next === 'low' ? 1200 : 2400;
+    this.height = next === 'low' ? 400 : 800;
+
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
+    this.baseCanvas.width = this.width;
+    this.baseCanvas.height = this.height;
+
+    this.texture.anisotropy = next === 'low' ? 2 : 8;
+    this._renderStaticBase(this.mode);
+    this.update(0, true);
   }
 
   setMode(mode) {
@@ -93,36 +111,40 @@ export class WallContentRenderer {
     const ctx = this.baseCtx;
     const W = this.width;
     const H = this.height;
+    const VW = 2400;
+    const VH = 800;
+
     ctx.save();
     ctx.clearRect(0, 0, W, H);
+    ctx.scale(W / VW, H / VH);
 
     if (mode === 'euclid') {
-      this._drawEuclidAstronomy(ctx, W, H);
+      this._drawEuclidAstronomy(ctx, VW, VH);
     } else if (mode === 'mapmuxing') {
-      this._drawSaclayMapMuxing(ctx, W, H);
+      this._drawSaclayMapMuxing(ctx, VW, VH);
     } else if (mode === 'neurospin') {
-      this._drawNeuroSpinBrainTwister(ctx, W, H);
+      this._drawNeuroSpinBrainTwister(ctx, VW, VH);
     } else if (mode === 'scale') {
-      this._drawScaleCalibrationGrid(ctx, W, H);
+      this._drawScaleCalibrationGrid(ctx, VW, VH);
     } else if (mode === 'cluster') {
-      this._drawClusterTopology(ctx, W, H);
+      this._drawClusterTopology(ctx, VW, VH);
     }
 
     // Subtle physical tile seam hint in texture so even close-up looks crisp
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.lineWidth = 1.5;
     for (let c = 1; c < this.cols; c++) {
-      const x = (c / this.cols) * W;
+      const x = (c / this.cols) * VW;
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
+      ctx.lineTo(x, VH);
       ctx.stroke();
     }
     for (let r = 1; r < this.rows; r++) {
-      const y = (r / this.rows) * H;
+      const y = (r / this.rows) * VH;
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
+      ctx.lineTo(VW, y);
       ctx.stroke();
     }
     ctx.restore();
@@ -510,7 +532,7 @@ export class WallContentRenderer {
       }
     }
 
-    // TRUE PIXEL-SCALE COMPARISONS inside 14,400 x 4,800!
+    // TRUE PIXEL-SCALE COMPARISONS inside 14,400 x 4,800 (5.90 m x 2.00 m @ 62 DPI = 24.4 px/cm)!
     // 1 px on WILDER = W / 14400 canvas px = 1/6 canvas px
     const scaleX = W / 14400;
     const scaleY = H / 4800;
@@ -518,8 +540,8 @@ export class WallContentRenderer {
     // 4K UHD (3840 x 2160) -> 640 x 360 canvas px
     const uhdW = 3840 * scaleX;
     const uhdH = 2160 * scaleY;
-    const uhdX = 320;
-    const uhdY = 220;
+    const uhdX = 240;
+    const uhdY = 230;
     ctx.fillStyle = 'rgba(86, 180, 211, 0.2)';
     ctx.fillRect(uhdX, uhdY, uhdW, uhdH);
     ctx.strokeStyle = '#56b4d3';
@@ -535,8 +557,8 @@ export class WallContentRenderer {
     // Full HD (1920 x 1080) -> 320 x 180 canvas px
     const fhdW = 1920 * scaleX;
     const fhdH = 1080 * scaleY;
-    const fhdX = 1120;
-    const fhdY = 310;
+    const fhdX = 980;
+    const fhdY = 300;
     ctx.fillStyle = 'rgba(229, 154, 66, 0.24)';
     ctx.fillRect(fhdX, fhdY, fhdW, fhdH);
     ctx.strokeStyle = '#e59a42';
@@ -550,24 +572,69 @@ export class WallContentRenderer {
     ctx.fillText('1,920 × 1,080 (2.1 Mpx)', fhdX + 16, fhdY + 64);
     ctx.fillText('33.3× fit inside WILDER', fhdX + 16, fhdY + 88);
 
-    // Smartphone (1170 x 2532 portrait -> actually 1170/6 x 2532/6? Wait: landscape 2532x1170 or standard CSS/logical)
-    // Show HD Smartphone viewport 1280 x 720
-    const phW = 750 * scaleX;
-    const phH = 1334 * scaleY;
-    const phX = 1610;
-    const phY = 285;
+    // Phone Logical Screen (390 x 844 px) -> 65 x 140.7 canvas px, external callout
+    const phLogW = 390 * scaleX;
+    const phLogH = 844 * scaleY;
+    const phLogX = 1410;
+    const phLogY = 300;
     ctx.fillStyle = 'rgba(115, 194, 156, 0.28)';
-    ctx.fillRect(phX, phY, phW, phH);
+    ctx.fillRect(phLogX, phLogY, phLogW, phLogH);
     ctx.strokeStyle = '#73c29c';
-    ctx.lineWidth = 3.5;
-    ctx.strokeRect(phX, phY, phW, phH);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(phLogX, phLogY, phLogW, phLogH);
+
+    // External callout for Phone Logical
+    const logBoxX = phLogX + phLogW + 24;
+    const logBoxY = phLogY + 6;
+    ctx.strokeStyle = 'rgba(115, 194, 156, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(phLogX + phLogW, phLogY + phLogH * 0.35);
+    ctx.lineTo(logBoxX, logBoxY + 32);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(9, 14, 20, 0.9)';
+    ctx.fillRect(logBoxX, logBoxY, 276, 84);
+    ctx.strokeStyle = '#73c29c';
+    ctx.strokeRect(logBoxX, logBoxY, 276, 84);
     ctx.fillStyle = '#f2f4f7';
-    ctx.font = '700 17px monospace';
-    ctx.fillText('PHONE', phX + 16, phY + 36);
+    ctx.font = '700 15px monospace';
+    ctx.fillText('PHONE LOGICAL SCREEN', logBoxX + 12, logBoxY + 24);
     ctx.fillStyle = '#9fe2c0';
     ctx.font = '600 13px monospace';
-    ctx.fillText('750×1334', phX + 16, phY + 58);
-    ctx.fillText('~69× fit', phX + 16, phY + 78);
+    ctx.fillText('390 × 844 px (0.33 Mpx)', logBoxX + 12, logBoxY + 48);
+    ctx.fillText('210× fit inside WILDER', logBoxX + 12, logBoxY + 68);
+
+    // Smartphone Physical Size (7.5 x 15.5 cm @ 24.4 px/cm = ~184 x 380 WILDER px) -> 30.7 x 63.3 canvas px
+    const phPhysW = 184 * scaleX;
+    const phPhysH = 380 * scaleY;
+    const phPhysX = 1845;
+    const phPhysY = 335;
+    ctx.fillStyle = 'rgba(216, 112, 112, 0.34)';
+    ctx.fillRect(phPhysX, phPhysY, phPhysW, phPhysH);
+    ctx.strokeStyle = '#e07c7c';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(phPhysX, phPhysY, phPhysW, phPhysH);
+
+    // External callout for Smartphone Physical Size
+    const physBoxX = phPhysX + phPhysW + 22;
+    const physBoxY = phPhysY - 14;
+    ctx.strokeStyle = 'rgba(224, 124, 124, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(phPhysX + phPhysW, phPhysY + phPhysH * 0.5);
+    ctx.lineTo(physBoxX, physBoxY + 38);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(9, 14, 20, 0.9)';
+    ctx.fillRect(physBoxX, physBoxY, 315, 88);
+    ctx.strokeStyle = '#e07c7c';
+    ctx.strokeRect(physBoxX, physBoxY, 315, 88);
+    ctx.fillStyle = '#f2f4f7';
+    ctx.font = '700 15px monospace';
+    ctx.fillText('SMARTPHONE (1:1 PHYSICAL)', physBoxX + 12, physBoxY + 24);
+    ctx.fillStyle = '#f2a8a8';
+    ctx.font = '600 13px monospace';
+    ctx.fillText('7.5 × 15.5 cm (~184 × 380 px)', physBoxX + 12, physBoxY + 48);
+    ctx.fillText('1,015× area of WILDER 11.8 m²', physBoxX + 12, physBoxY + 68);
 
     // Master banner top-center
     ctx.fillStyle = 'rgba(9, 13, 19, 0.9)';
@@ -672,20 +739,26 @@ export class WallContentRenderer {
     const now = performance.now() * 0.001;
     const hasActiveRipples = this.ripples.length > 0;
     if (!force && !hasActiveRipples && !this.showSimTouches) return;
-    if (!force && now - this.lastRenderTime < 0.032) return; // ~30fps canvas composite
+    const minInterval = this.qualityMode === 'low' ? 0.066 : 0.032;
+    if (!force && now - this.lastRenderTime < minInterval) return;
     this.lastRenderTime = now;
 
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
+    const VW = 2400;
+    const VH = 800;
 
     ctx.drawImage(this.baseCanvas, 0, 0);
+
+    ctx.save();
+    ctx.scale(W / VW, H / VH);
 
     // Draw simulated multi-touch contacts when Touch chapter / IR mode is active
     if (this.showSimTouches) {
       for (const st of this.simTouches) {
-        const sx = (st.u + Math.sin(now * 0.7 + st.phase) * 0.035) * W;
-        const sy = (st.v + Math.cos(now * 0.9 + st.phase) * 0.06) * H;
+        const sx = (st.u + Math.sin(now * 0.7 + st.phase) * 0.035) * VW;
+        const sy = (st.v + Math.cos(now * 0.9 + st.phase) * 0.06) * VH;
         const pulse = (Math.sin(now * 3.5 + st.phase) + 1) * 0.5;
 
         // Crosshair IR beams
@@ -693,9 +766,9 @@ export class WallContentRenderer {
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(sx, 0);
-        ctx.lineTo(sx, H);
+        ctx.lineTo(sx, VH);
         ctx.moveTo(0, sy);
-        ctx.lineTo(W, sy);
+        ctx.lineTo(VW, sy);
         ctx.stroke();
 
         // Touch ring
@@ -710,8 +783,8 @@ export class WallContentRenderer {
         ctx.arc(sx, sy, 7, 0, Math.PI * 2);
         ctx.fill();
 
-        const px = Math.round((sx / W) * 14400);
-        const py = Math.round((sy / H) * 4800);
+        const px = Math.round((sx / VW) * 14400);
+        const py = Math.round((sy / VH) * 4800);
         ctx.fillStyle = 'rgba(10, 14, 20, 0.85)';
         ctx.fillRect(sx + 20, sy - 22, 162, 26);
         ctx.fillStyle = '#f5cfa0';
@@ -726,17 +799,17 @@ export class WallContentRenderer {
     for (const r of this.ripples) {
       const t = (now - r.born) / r.duration;
       const alpha = Math.max(0, 1 - t);
-      const rx = r.u * W;
-      const ry = r.v * H;
+      const rx = r.u * VW;
+      const ry = r.v * VH;
 
       // IR beam lock lines
       ctx.strokeStyle = `rgba(86, 180, 211, ${alpha * 0.7})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(rx, 0);
-      ctx.lineTo(rx, H);
+      ctx.lineTo(rx, VH);
       ctx.moveTo(0, ry);
-      ctx.lineTo(W, ry);
+      ctx.lineTo(VW, ry);
       ctx.stroke();
 
       // Expanding rings
@@ -754,7 +827,7 @@ export class WallContentRenderer {
 
       // Coordinate callout
       const label = `TOUCH (${r.px}, ${r.py}) · C${String(r.col).padStart(2, '0')}R${r.row}`;
-      const lx = Math.min(W - 260, Math.max(16, rx + 24));
+      const lx = Math.min(VW - 260, Math.max(16, rx + 24));
       const ly = Math.max(40, ry - 20);
       ctx.fillStyle = `rgba(8, 13, 20, ${0.88 * alpha})`;
       ctx.fillRect(lx, ly - 22, 245, 30);
@@ -766,6 +839,7 @@ export class WallContentRenderer {
       ctx.fillText(label, lx + 10, ly - 2);
     }
 
+    ctx.restore();
     this.texture.needsUpdate = true;
   }
 }

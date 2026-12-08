@@ -70,10 +70,21 @@ const wilder = buildWilderScene(scene, wallContent);
 const PREFS_STORAGE_KEY = 'wilder-3d-prefs-v1';
 const osReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+function getDefaultQuality() {
+  const cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 8;
+  const deviceMem = typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : 8;
+  const isNarrowTouch = isTouchDevice && Math.min(window.innerWidth, window.innerHeight) <= 480;
+  if (cores <= 4 || deviceMem <= 4 || isNarrowTouch) {
+    return 'low';
+  }
+  return 'high';
+}
+
 const DEFAULT_PREFS = {
   lang: DEFAULT_LANG,
   theme: 'dark',
   textSize: 'normal',
+  quality: getDefaultQuality(),
   highContrast: false,
   reducedMotion: osReducedMotion,
 };
@@ -87,6 +98,7 @@ function loadPrefs() {
       lang: SUPPORTED_LANGS.includes(parsed.lang) ? parsed.lang : DEFAULT_LANG,
       theme: parsed.theme === 'light' ? 'light' : 'dark',
       textSize: ['normal', 'large', 'xl'].includes(parsed.textSize) ? parsed.textSize : 'normal',
+      quality: ['high', 'low'].includes(parsed.quality) ? parsed.quality : getDefaultQuality(),
       highContrast: Boolean(parsed.highContrast),
       reducedMotion: typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : osReducedMotion,
     };
@@ -227,6 +239,10 @@ const ui = {
   btnSizeNormal: document.getElementById('btn-size-normal'),
   btnSizeLarge: document.getElementById('btn-size-large'),
   btnSizeXl: document.getElementById('btn-size-xl'),
+  settingsQualityLabel: document.getElementById('settings-quality-label'),
+  btnQualityHigh: document.getElementById('btn-quality-high'),
+  btnQualityLow: document.getElementById('btn-quality-low'),
+  settingsQualityDesc: document.getElementById('settings-quality-desc'),
   settingsA11yLabel: document.getElementById('settings-a11y-label'),
   toggleHcTitle: document.getElementById('toggle-hc-title'),
   toggleHcDesc: document.getElementById('toggle-hc-desc'),
@@ -559,6 +575,10 @@ function applyLanguage(lang) {
   ui.btnSizeNormal.textContent = t(lang, 'settings.textSizeNormal');
   ui.btnSizeLarge.textContent = t(lang, 'settings.textSizeLarge');
   ui.btnSizeXl.textContent = t(lang, 'settings.textSizeXl');
+  ui.settingsQualityLabel.textContent = t(lang, 'settings.qualityLabel');
+  ui.btnQualityHigh.textContent = t(lang, 'settings.qualityHigh');
+  ui.btnQualityLow.textContent = t(lang, 'settings.qualityLow');
+  ui.settingsQualityDesc.textContent = t(lang, 'settings.qualityDesc');
   ui.settingsA11yLabel.textContent = t(lang, 'settings.a11yLabel');
   ui.toggleHcTitle.textContent = t(lang, 'settings.highContrastTitle');
   ui.toggleHcDesc.textContent = t(lang, 'settings.highContrastDesc');
@@ -598,6 +618,16 @@ function applyLanguage(lang) {
   }
 }
 
+function applyQualityMode(mode) {
+  const safeMode = mode === 'low' ? 'low' : 'high';
+  renderer.setPixelRatio(
+    safeMode === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.75 : 2)
+  );
+  renderer.shadowMap.enabled = safeMode === 'high';
+  wallContent.setQualityMode(safeMode);
+  wilder.setQualityMode(safeMode);
+}
+
 function applyPreferences(nextPrefs) {
   prefs = { ...nextPrefs };
   savePrefs(prefs);
@@ -605,11 +635,13 @@ function applyPreferences(nextPrefs) {
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
   root.dataset.textSize = prefs.textSize;
+  root.dataset.quality = prefs.quality;
   root.dataset.highContrast = String(prefs.highContrast);
   root.dataset.reducedMotion = String(prefs.reducedMotion);
 
   wilder.setTheme(prefs.theme);
   wilder.setReducedMotion(prefs.reducedMotion);
+  applyQualityMode(prefs.quality);
 
   // Sync Settings UI controls
   ui.btnLangFr.classList.toggle('is-active', prefs.lang === 'fr');
@@ -619,6 +651,8 @@ function applyPreferences(nextPrefs) {
   ui.btnSizeNormal.classList.toggle('is-active', prefs.textSize === 'normal');
   ui.btnSizeLarge.classList.toggle('is-active', prefs.textSize === 'large');
   ui.btnSizeXl.classList.toggle('is-active', prefs.textSize === 'xl');
+  ui.btnQualityHigh.classList.toggle('is-active', prefs.quality === 'high');
+  ui.btnQualityLow.classList.toggle('is-active', prefs.quality === 'low');
   ui.toggleHighContrast.checked = prefs.highContrast;
   ui.toggleReducedMotion.checked = prefs.reducedMotion;
 
@@ -724,6 +758,8 @@ ui.btnThemeLight.addEventListener('click', () => applyPreferences({ ...prefs, th
 ui.btnSizeNormal.addEventListener('click', () => applyPreferences({ ...prefs, textSize: 'normal' }));
 ui.btnSizeLarge.addEventListener('click', () => applyPreferences({ ...prefs, textSize: 'large' }));
 ui.btnSizeXl.addEventListener('click', () => applyPreferences({ ...prefs, textSize: 'xl' }));
+ui.btnQualityHigh.addEventListener('click', () => applyPreferences({ ...prefs, quality: 'high' }));
+ui.btnQualityLow.addEventListener('click', () => applyPreferences({ ...prefs, quality: 'low' }));
 ui.toggleHighContrast.addEventListener('change', () =>
   applyPreferences({ ...prefs, highContrast: ui.toggleHighContrast.checked })
 );
@@ -939,7 +975,9 @@ function onResize() {
   camera.fov = getAdaptiveFov();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.75 : 2));
+  renderer.setPixelRatio(
+    prefs.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.75 : 2)
+  );
   renderer.setSize(w, h, false);
 }
 
@@ -970,8 +1008,11 @@ function updateHotspots() {
     const onScreen = inFront && x > 28 && x < w - 28 && y > safeTop && y < safeBottom;
 
     if (!onScreen) {
-      hs.el.style.opacity = '0';
-      hs.el.style.pointerEvents = 'none';
+      if (hs.lastVisible !== false) {
+        hs.el.style.opacity = '0';
+        hs.el.style.pointerEvents = 'none';
+        hs.lastVisible = false;
+      }
       continue;
     }
 
@@ -986,9 +1027,19 @@ function updateHotspots() {
     }
     placed.push({ x, y });
 
-    hs.el.style.opacity = '';
-    hs.el.style.pointerEvents = 'auto';
-    hs.el.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    if (hs.lastVisible !== true) {
+      hs.el.style.opacity = '';
+      hs.el.style.pointerEvents = 'auto';
+      hs.lastVisible = true;
+    }
+
+    const tx = x.toFixed(1);
+    const ty = y.toFixed(1);
+    if (hs.lastTx !== tx || hs.lastTy !== ty) {
+      hs.el.style.transform = `translate(-50%, -50%) translate3d(${tx}px, ${ty}px, 0)`;
+      hs.lastTx = tx;
+      hs.lastTy = ty;
+    }
   }
 }
 

@@ -927,7 +927,7 @@ export function buildWilderScene(scene, wallContent) {
 
   // Animated luminous data packets traveling from the 5 GPU nodes to WILDER
   const dataPulses = [];
-  const pulseGeo = new THREE.SphereGeometry(0.038, 10, 10);
+  const pulseGeo = new THREE.SphereGeometry(0.022, 8, 8);
   for (let i = 0; i < 10; i++) {
     const color = dpColors[i % dpColors.length];
     const pMesh = new THREE.Mesh(
@@ -1137,6 +1137,15 @@ export function buildWilderScene(scene, wallContent) {
   hmdGroup.add(hmdVisor, hmdFront, hmdStrap);
   xrStation.add(hmdGroup);
 
+  const shadowCastMeshes = [];
+  const shadowReceiveMeshes = [];
+  scene.traverse((obj) => {
+    if (obj.isMesh) {
+      if (obj.castShadow) shadowCastMeshes.push(obj);
+      if (obj.receiveShadow) shadowReceiveMeshes.push(obj);
+    }
+  });
+
   // =========================================================================
   // 10. ANIMATION & STATE CONTROLLER INTERFACE
   // =========================================================================
@@ -1157,6 +1166,18 @@ export function buildWilderScene(scene, wallContent) {
     },
     setExplodeTarget(val) {
       targetExplode = THREE.MathUtils.clamp(val, 0, 1);
+    },
+    setQualityMode(mode) {
+      const isLow = mode === 'low';
+      slats.visible = !isLow;
+      ctrlBoxes.visible = !isLow;
+      const activePulses = isLow ? 3 : dataPulses.length;
+      for (let i = 0; i < dataPulses.length; i++) {
+        dataPulses[i].mesh.visible = i < activePulses;
+      }
+      keyLight.castShadow = !isLow;
+      for (const m of shadowCastMeshes) m.castShadow = !isLow;
+      for (const m of shadowReceiveMeshes) m.receiveShadow = !isLow;
     },
     setTheme(theme) {
       isLightTheme = theme === 'light';
@@ -1258,6 +1279,7 @@ export function buildWilderScene(scene, wallContent) {
 
       // Animate fiber-optic cluster data pulses flowing to WILDER
       for (const dp of dataPulses) {
+        if (!dp.mesh.visible) continue;
         const t = isReducedMotion ? dp.offset : (elapsed * 0.28 + dp.offset) % 1;
         conduitCurve.getPointAt(t, dp.mesh.position);
       }

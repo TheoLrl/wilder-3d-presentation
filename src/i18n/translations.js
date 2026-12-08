@@ -98,6 +98,11 @@ export const TRANSLATIONS = {
       textSizeNormal: 'Normal',
       textSizeLarge: 'Grand',
       textSizeXl: 'Très grand',
+      qualityLabel: 'Qualité 3D',
+      qualityHigh: 'Élevée',
+      qualityLow: 'Légère (Fluide)',
+      qualityDesc:
+        'Le mode Légère réduit la résolution et désactive les ombres pour une fluidité optimale sur téléphone et petit PC.',
       a11yLabel: 'Accessibilité',
       highContrastTitle: 'Contraste élevé',
       highContrastDesc: 'Renforce les bordures et la lisibilité du texte',
@@ -221,6 +226,11 @@ export const TRANSLATIONS = {
       textSizeNormal: 'Normal',
       textSizeLarge: 'Large',
       textSizeXl: 'Extra Large',
+      qualityLabel: '3D Quality',
+      qualityHigh: 'High',
+      qualityLow: 'Lite (Fast)',
+      qualityDesc:
+        'Lite mode lowers resolution and disables shadows for smooth performance on phones and low-end PCs.',
       a11yLabel: 'Accessibility',
       highContrastTitle: 'High Contrast',
       highContrastDesc: 'Boosts borders and text legibility',

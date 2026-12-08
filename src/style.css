@@ -1228,7 +1228,8 @@ body {
   white-space: nowrap;
 }
 
-.sr-note {
+.sr-note,
+.setting-hint {
   margin-top: 8px;
   font-size: calc(11.5px * var(--font-scale));
   color: var(--text-dim);
